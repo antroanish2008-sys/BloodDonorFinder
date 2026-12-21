@@ -519,13 +519,17 @@ class ImportLog(db.Model):
 
 
 def ensure_schema_columns() -> None:
-    """Safely add newly introduced columns when upgrading an existing local SQLite DB."""
+    """Safely add newly introduced columns when upgrading an existing database."""
     inspector = inspect(db.engine)
     existing_tables = set(inspector.get_table_names())
+    is_postgres = db.engine.dialect.name == "postgresql"
+    bool_true = "TRUE" if is_postgres else "1"
+    bool_false = "FALSE" if is_postgres else "0"
+
     alterations = {
         "blood_banks": [
             ("hospital_id", "INTEGER"),
-            ("is_verified", "BOOLEAN DEFAULT 1"),
+            ("is_verified", f"BOOLEAN DEFAULT {bool_true}"),
         ],
         "emergency_requests": [
             ("requester_user_id", "INTEGER"),
@@ -534,7 +538,7 @@ def ensure_schema_columns() -> None:
             ("required_datetime", "VARCHAR(80)"),
             ("latitude", "FLOAT"),
             ("longitude", "FLOAT"),
-            ("is_suspicious", "BOOLEAN DEFAULT 0"),
+            ("is_suspicious", f"BOOLEAN DEFAULT {bool_false}"),
             ("duplicate_flag_reason", "VARCHAR(255)"),
         ],
         "donors": [
@@ -542,8 +546,8 @@ def ensure_schema_columns() -> None:
             ("display_name", "VARCHAR(120)"),
             ("latitude", "FLOAT"),
             ("longitude", "FLOAT"),
-            ("is_verified", "BOOLEAN DEFAULT 1"),
-            ("eligibility_ok", "BOOLEAN DEFAULT 1"),
+            ("is_verified", f"BOOLEAN DEFAULT {bool_true}"),
+            ("eligibility_ok", f"BOOLEAN DEFAULT {bool_true}"),
             ("last_donated_at", "DATE"),
             ("response_score", "FLOAT DEFAULT 0.9"),
         ],

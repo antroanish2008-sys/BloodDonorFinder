@@ -1,7 +1,15 @@
 import logging
 import os
+import sys
+from pathlib import Path
 from flask import Flask, jsonify
 from flask_cors import CORS
+
+# Ensure backend directory is on sys.path whether started from repo root or backend/
+BACKEND_DIR = Path(__file__).resolve().parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
 from config import Config
 from models import db, ensure_schema_columns
 from routes.admin import admin_bp
@@ -22,7 +30,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
 
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
+    CORS(app, resources={r"/api/*": {"origins": app.config.get("CORS_ORIGINS", "*")}})
     db.init_app(app)
 
     app.register_blueprint(public_bp)
@@ -48,7 +56,13 @@ def create_app(test_config: dict | None = None) -> Flask:
     return app
 
 
+# Module-level WSGI app for Gunicorn (e.g. `gunicorn app:app`).
+# Avoid touching the default DB during pytest collection.
+if "pytest" not in sys.modules:
+    app = create_app()
+
+
 if __name__ == "__main__":
-    application = create_app()
+    application = app if "app" in globals() else create_app()
     port = int(os.getenv("PORT", "5000"))
-    application.run(host="0.0.0.0", port=port, debug=True)
+    application.run(host="0.0.0.0", port=port, debug=Config.DEBUG)
